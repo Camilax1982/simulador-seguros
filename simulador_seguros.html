@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Proteção – VIDA</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --bg:#0d1117;--surface:#161b22;--surface2:#1c2330;--border:#30363d;
+    --green:#00c8a0;--blue:#3b82f6;--amber:#f59e0b;--red:#ef4444;--purple:#a855f7;
+    --text:#e6edf3;--text2:#8b949e;--text3:#6e7681;--r:12px;--tr:0.2s ease;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+  /* HEADER */
+  header{background:linear-gradient(135deg,#0d2137 0%,#0d1117 60%);border-bottom:1px solid var(--border);
+    padding:20px 36px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:100;}
+  .logo-dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);}
+  header h1{font-size:1.05rem;font-weight:600;letter-spacing:-.02em;}
+  header span{font-size:.8rem;color:var(--text2);margin-left:8px;font-weight:300;}
+
+  /* LAYOUT */
+  .app{display:grid;grid-template-columns:390px 1fr;min-height:calc(100vh - 65px);}
+
+  /* LEFT */
+  .inputs-panel{background:var(--surface);border-right:1px solid var(--border);
+    padding:28px 24px;overflow-y:auto;max-height:calc(100vh - 65px);}
+
+  /* RIGHT */
+  .results-panel{padding:28px 32px;overflow-y:auto;max-height:calc(100vh - 65px);}
+
+  /* SECTION */
+  .section{margin-bottom:28px;}
+  .sec-hdr{display:flex;align-items:center;gap:9px;margin-bottom:16px;}
+  .sec-icon{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;
+    justify-content:center;font-size:14px;flex-shrink:0;}
+  .ig{background:rgba(0,200,160,.14)}.ib{background:rgba(59,130,246,.14)}
+  .ia{background:rgba(245,158,11,.14)}.ir{background:rgba(239,68,68,.14)}
+  .sec-title{font-size:.75rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--text2);}
+  .divider{height:1px;background:var(--border);margin:24px 0;}
+
+  /* FIELDS */
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:.75rem;color:var(--text2);margin-bottom:5px;font-weight:500;}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+  .field-row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+
+  input[type=number],input[type=text],select{
+    width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+    padding:9px 12px;color:var(--text);font-family:'DM Mono',monospace;font-size:.85rem;
+    outline:none;transition:border-color var(--tr),box-shadow var(--tr);}
+  input:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(0,200,160,.1);}
+  select option{background:var(--surface2);}
+  .pfx{position:relative;}
+  .pfx .p{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--green);
+    font-family:'DM Mono',monospace;font-size:.75rem;font-weight:500;pointer-events:none;}
+  .pfx input{padding-left:34px;}
+
+  /* TOGGLE */
+  .tq{background:var(--surface2);border:1px solid var(--border);border-radius:9px;
+    padding:13px 14px;margin-bottom:13px;}
+  .tq p{font-size:.78rem;color:var(--text);margin-bottom:9px;line-height:1.5;}
+  .tbtns{display:flex;gap:7px;}
+  .tbtn{flex:1;padding:7px 0;border:1px solid var(--border);border-radius:6px;
+    background:transparent;color:var(--text2);font-family:'Sora',sans-serif;
+    font-size:.74rem;font-weight:500;cursor:pointer;transition:all var(--tr);}
+  .tbtn.active{background:var(--green);border-color:var(--green);color:#000;}
+  .tbtn:not(.active):hover{border-color:var(--green);color:var(--green);}
+
+  /* COLLAPSIBLE */
+  .coll{overflow:hidden;max-height:0;transition:max-height .35s ease;}
+  .coll.open{max-height:999px;}
+
+  /* HINT */
+  .hint{background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.22);border-radius:7px;
+    padding:9px 12px;font-size:.72rem;color:var(--text2);margin-top:7px;line-height:1.5;}
+
+  /* DEPENDENTE CARD */
+  .dep-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px;}
+  .dep-card{background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:11px 13px;}
+  .dep-card-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .dep-card-hdr span{font-size:.78rem;font-weight:600;color:var(--green);}
+  .dep-remove{background:none;border:none;color:var(--text3);cursor:pointer;font-size:1rem;
+    padding:0;line-height:1;transition:color var(--tr);}
+  .dep-remove:hover{color:var(--red);}
+  .add-dep-btn{width:100%;padding:9px;border:1px dashed var(--border);border-radius:8px;
+    background:transparent;color:var(--text2);font-family:'Sora',sans-serif;font-size:.78rem;
+    cursor:pointer;transition:all var(--tr);display:flex;align-items:center;justify-content:center;gap:6px;}
+  .add-dep-btn:hover{border-color:var(--green);color:var(--green);}
+
+  /* RESULTS */
+  .res-hdr{margin-bottom:24px;}
+  .res-hdr h2{font-size:1.2rem;font-weight:600;margin-bottom:3px;letter-spacing:-.02em;}
+  .res-hdr p{font-size:.78rem;color:var(--text2);}
+
+  /* CARDS GRID */
+  .cards-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:22px;}
+
+  .rcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+    padding:20px;position:relative;overflow:hidden;transition:border-color var(--tr);}
+  .rcard::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+  .rcard:hover{border-color:#444c57;}
+  .rc-green::before{background:var(--green);}
+  .rc-blue::before{background:var(--blue);}
+  .rc-amber::before{background:var(--amber);}
+  .rc-red::before{background:var(--red);}
+  .rc-purple::before{background:var(--purple);}
+
+  .clabel{font-size:.67rem;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;
+    font-weight:700;margin-bottom:4px;}
+  .csublabel{font-size:.7rem;color:var(--text3);margin-bottom:10px;}
+  .cval{font-family:'DM Mono',monospace;font-size:1.25rem;font-weight:500;line-height:1.1;}
+  .cval.green{color:var(--green)}.cval.blue{color:var(--blue)}
+  .cval.amber{color:var(--amber)}.cval.red{color:var(--red)}
+  .csub2{font-size:.7rem;color:var(--text3);margin-top:5px;font-family:'DM Mono',monospace;}
+  .bar-bg{height:3px;background:var(--surface2);border-radius:2px;margin-top:8px;overflow:hidden;}
+  .bar-f{height:100%;border-radius:2px;transition:width .6s cubic-bezier(.34,1.56,.64,1);}
+
+  /* DG CARD especial – dois valores em um */
+  .dg-split{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;}
+  .dg-mini{background:var(--surface2);border-radius:7px;padding:9px 10px;}
+  .dg-mini-label{font-size:.63rem;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px;}
+  .dg-mini-val{font-family:'DM Mono',monospace;font-size:.95rem;font-weight:600;}
+
+  /* BREAKDOWN */
+  .bkd{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+    padding:20px;margin-bottom:18px;}
+  .bkd-title{font-size:.8rem;font-weight:600;color:var(--text);margin-bottom:14px;
+    display:flex;align-items:center;gap:7px;}
+  .bkd-title span{width:7px;height:7px;border-radius:50%;display:inline-block;}
+  .brow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;
+    border-bottom:1px solid rgba(48,54,61,.5);font-size:.78rem;}
+  .brow:last-child{border-bottom:none;}
+  .brow .rl{color:var(--text2);}
+  .brow .rv{font-family:'DM Mono',monospace;color:var(--text);font-size:.78rem;}
+  .btotal{display:flex;justify-content:space-between;align-items:center;padding:11px 0 0;
+    margin-top:5px;border-top:1px solid var(--border);}
+  .btotal .rl{font-weight:600;font-size:.82rem;}
+  .btotal .rv{font-family:'DM Mono',monospace;font-size:.95rem;font-weight:600;}
+
+  /* PDF BTN */
+  .pdf-btn{width:100%;padding:13px 0;border:none;border-radius:9px;
+    background:linear-gradient(135deg,#00c8a0,#0ea5e9);color:#000;
+    font-family:'Sora',sans-serif;font-size:.88rem;font-weight:700;
+    cursor:pointer;transition:opacity var(--tr);display:flex;align-items:center;
+    justify-content:center;gap:8px;margin-bottom:20px;}
+  .pdf-btn:hover{opacity:.88;}
+  .pdf-btn:disabled{opacity:.5;cursor:default;}
+
+  /* EMPTY */
+  .empty{text-align:center;padding:60px 20px;color:var(--text3);}
+  .empty .ei{font-size:2.5rem;margin-bottom:14px;opacity:.35;}
+  .empty p{font-size:.84rem;line-height:1.7;}
+
+  /* FOOTER */
+  .footnote{font-size:.68rem;color:var(--text3);line-height:1.6;padding-top:14px;
+    border-top:1px solid var(--border);margin-top:20px;}
+
+  /* SLIDER */
+  input[type=range]{-webkit-appearance:none;width:100%;height:4px;background:var(--surface2);
+    border-radius:2px;outline:none;margin:7px 0;border:none;padding:0;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;
+    border-radius:50%;background:var(--green);cursor:pointer;box-shadow:0 0 7px rgba(0,200,160,.4);}
+  .slider-lbl{display:flex;justify-content:space-between;font-size:.67rem;color:var(--text3);
+    font-family:'DM Mono',monospace;}
+
+  /* STATE BADGE */
+  .stbadge{display:inline-block;padding:1px 7px;border-radius:4px;font-size:.67rem;
+    font-family:'DM Mono',monospace;color:var(--amber);
+    background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.25);}
+
+  /* RESPONSIVE */
+  @media(max-width:1100px){.cards-grid{grid-template-columns:1fr 1fr;}}
+  @media(max-width:860px){
+    .app{grid-template-columns:1fr;}
+    .inputs-panel{max-height:none;border-right:none;border-bottom:1px solid var(--border);}
+    .results-panel{max-height:none;}
+    .cards-grid{grid-template-columns:1fr;}
+  }
+  .rcard{animation:fu .4s ease both;}
+  @keyframes fu{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+</style>
+
+<style id="login-style">
+#login-overlay{
+  position:fixed;inset:0;background:#0d1117;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:9999;padding:24px;
+  background-image:
+    radial-gradient(ellipse at 20% 20%,rgba(0,200,160,.07) 0%,transparent 50%),
+    radial-gradient(ellipse at 80% 80%,rgba(201,146,42,.07) 0%,transparent 50%);
+}
+.login-box{
+  background:#161b22;border:1.5px solid #30363d;border-radius:18px;
+  padding:40px 36px;width:100%;max-width:360px;
+  box-shadow:0 24px 64px rgba(0,0,0,.4);
+  display:flex;flex-direction:column;align-items:center;
+}
+.login-icon{
+  width:56px;height:56px;border-radius:16px;
+  background:linear-gradient(135deg,#00c8a0,#3b82f6);
+  display:flex;align-items:center;justify-content:center;
+  font-size:26px;margin-bottom:20px;
+  box-shadow:0 8px 24px rgba(0,200,160,.2);
+}
+.login-title{font-size:1.1rem;font-weight:700;color:#e6edf3;margin-bottom:4px;text-align:center;}
+.login-sub{font-size:.75rem;color:#8b949e;margin-bottom:28px;text-align:center;}
+.login-label{font-size:.73rem;color:#8b949e;font-weight:500;align-self:flex-start;margin-bottom:6px;}
+.login-input-wrap{position:relative;width:100%;margin-bottom:8px;}
+.login-input{
+  width:100%;background:#1c2330;border:1.5px solid #30363d;border-radius:9px;
+  padding:11px 42px 11px 14px;color:#e6edf3;font-family:'Sora',sans-serif;
+  font-size:.9rem;outline:none;letter-spacing:.1em;
+  transition:border-color .2s ease,box-shadow .2s ease;
+}
+.login-input:focus{border-color:#00c8a0;box-shadow:0 0 0 3px rgba(0,200,160,.1);}
+.login-input.erro{border-color:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.1);}
+.toggle-pw{
+  position:absolute;right:12px;top:50%;transform:translateY(-50%);
+  background:none;border:none;cursor:pointer;color:#6e7681;font-size:16px;
+  transition:color .2s;padding:0;line-height:1;
+}
+.toggle-pw:hover{color:#00c8a0;}
+.login-erro{font-size:.72rem;color:#ef4444;margin-bottom:14px;align-self:flex-start;display:none;}
+.login-btn{
+  width:100%;padding:12px 0;border:none;border-radius:9px;
+  background:linear-gradient(135deg,#00c8a0,#0ea5e9);
+  color:#000;font-family:'Sora',sans-serif;font-size:.88rem;font-weight:700;
+  cursor:pointer;transition:opacity .2s ease;margin-top:4px;letter-spacing:.01em;
+}
+.login-btn:hover{opacity:.87;}
+.login-footer{font-size:.65rem;color:#6e7681;margin-top:20px;text-align:center;line-height:1.6;}
+</style>
+</head>
+<body>
+<div id="login-overlay">
+  <div class="login-box">
+    <div class="login-icon">🔒</div>
+    <div class="login-title">Área Restrita</div>
+    <div class="login-sub">Simuladores de Planejamento Financeiro</div>
+    <div class="login-label">Senha de acesso</div>
+    <div class="login-input-wrap">
+      <input class="login-input" type="password" id="pw-input"
+        placeholder="••••••••" maxlength="20"
+        onkeydown="if(event.key==='Enter')verificar()">
+      <button class="toggle-pw" onclick="togglePW()" title="Mostrar/ocultar">👁</button>
+    </div>
+    <div class="login-erro" id="login-erro">Senha incorreta. Tente novamente.</div>
+    <button class="login-btn" onclick="verificar()">Entrar</button>
+    <div class="login-footer">Acesso exclusivo para consultores autorizados</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  if(sessionStorage.getItem('auth')==='ok'){
+    document.getElementById('login-overlay').style.display='none';
+  }
+})();
+function verificar(){
+  const v=document.getElementById('pw-input').value;
+  const inp=document.getElementById('pw-input');
+  const err=document.getElementById('login-erro');
+  if(v==='2121'){
+    sessionStorage.setItem('auth','ok');
+    const ov=document.getElementById('login-overlay');
+    ov.style.opacity='0';ov.style.transition='opacity .4s ease';
+    setTimeout(()=>ov.style.display='none',400);
+    err.style.display='none';inp.classList.remove('erro');
+  } else {
+    inp.classList.add('erro');err.style.display='block';
+    inp.value='';inp.focus();
+    inp.style.animation='none';
+    setTimeout(()=>{inp.style.animation='shake .35s ease';},10);
+  }
+}
+function togglePW(){
+  const inp=document.getElementById('pw-input');
+  inp.type=inp.type==='password'?'text':'password';
+}
+</script>
+<style>
+@keyframes shake{
+  0%{transform:translateX(0)}20%{transform:translateX(-8px)}
+  40%{transform:translateX(8px)}60%{transform:translateX(-6px)}
+  80%{transform:translateX(6px)}100%{transform:translateX(0)}
+}
+</style>
+
+<header>
+  <div class="logo-dot"></div>
+  <h1>Simulador de Necessidades de Proteção</h1>
+  <span>Capital de Vida · Doenças Graves · DIT</span>
+</header>
+
+<div class="app">
+<!-- ═══════════ LEFT ═══════════ -->
+<div class="inputs-panel">
+
+  <!-- RENDA -->
+  <div class="section">
+    <div class="sec-hdr"><div class="sec-icon ig">💰</div><span class="sec-title">Dados do Cliente</span></div>
+
+    <div class="field-row" style="margin-bottom:14px;">
+      <div class="field" style="margin:0;">
+        <label>Nome do cliente</label>
+        <input type="text" id="nomeCliente" placeholder="Ex: João Silva" oninput="calc()">
+      </div>
+      <div class="field" style="margin:0;">
+        <label>Profissão</label>
+        <input type="text" id="profissao" placeholder="Ex: Médico" oninput="calc()">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Renda mensal bruta</label>
+      <div class="pfx"><span class="p">R$</span><input type="number" id="renda" placeholder="0,00" min="0" step="100" oninput="calc()"></div>
+    </div>
+    <div class="field">
+      <label>Renda passiva mensal (aluguéis, dividendos etc.)</label>
+      <div class="pfx"><span class="p">R$</span><input type="number" id="rendaPassiva" placeholder="0,00" min="0" step="100" oninput="calc()"></div>
+      <div class="hint">💡 Renda que continuaria mesmo parado. Será descontada de todos os cálculos.</div>
+    </div>
+    <div class="field">
+      <label>Estado de residência</label>
+      <select id="estado" onchange="calc()">
+        <option value="">Selecione o estado...</option>
+        <option value="SP,4">São Paulo (SP) – 4%</option>
+        <option value="RJ,8">Rio de Janeiro (RJ) – 8%</option>
+        <option value="MG,5">Minas Gerais (MG) – 5%</option>
+        <option value="RS,6">Rio Grande do Sul (RS) – 6%</option>
+        <option value="SC,8">Santa Catarina (SC) – 8%</option>
+        <option value="PR,4">Paraná (PR) – 4%</option>
+        <option value="BA,8">Bahia (BA) – 8%</option>
+        <option value="DF,6">Distrito Federal (DF) – 6%</option>
+        <option value="GO,8">Goiás (GO) – 8%</option>
+        <option value="PE,8">Pernambuco (PE) – 8%</option>
+        <option value="CE,8">Ceará (CE) – 8%</option>
+        <option value="AM,2">Amazonas (AM) – 2%</option>
+        <option value="PA,4">Pará (PA) – 4%</option>
+        <option value="MT,8">Mato Grosso (MT) – 8%</option>
+        <option value="MS,6">Mato Grosso do Sul (MS) – 6%</option>
+        <option value="ES,4">Espírito Santo (ES) – 4%</option>
+        <option value="AL,4">Alagoas (AL) – 4%</option>
+        <option value="SE,8">Sergipe (SE) – 8%</option>
+        <option value="PI,4">Piauí (PI) – 4%</option>
+        <option value="MA,7">Maranhão (MA) – 7%</option>
+        <option value="RN,3">Rio Grande do Norte (RN) – 3%</option>
+        <option value="PB,8">Paraíba (PB) – 8%</option>
+        <option value="AC,4">Acre (AC) – 4%</option>
+        <option value="AP,4">Amapá (AP) – 4%</option>
+        <option value="RR,4">Roraima (RR) – 4%</option>
+        <option value="RO,4">Rondônia (RO) – 4%</option>
+        <option value="TO,4">Tocantins (TO) – 4%</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- DIT -->
+  <div class="section">
+    <div class="sec-hdr"><div class="sec-icon ib">🏥</div><span class="sec-title">DIT – Diária de Incapacidade</span></div>
+
+    <div class="tq">
+      <p>Caso ficasse incapacitado de trabalhar, qual seria sua renda? Sua renda passiva cobriria as despesas?</p>
+      <div class="tbtns">
+        <button class="tbtn active" onclick="tog('rendaParada','nao',this)">Não tenho / insuficiente</button>
+        <button class="tbtn" onclick="tog('rendaParada','sim',this)">Tenho renda passiva suficiente</button>
+      </div>
+    </div>
+    <div class="coll open" id="dit-f">
+      <div class="field">
+        <label>Despesa mensal da família (se diferente da renda)</label>
+        <div class="pfx"><span class="p">R$</span><input type="number" id="despesa" placeholder="Opcional – usa renda se vazio" min="0" step="100" oninput="calc()"></div>
+      </div>
+      <div style="background:rgba(59,130,246,.06);border:1px solid rgba(59,130,246,.2);border-radius:7px;padding:10px 12px;margin-top:4px;">
+        <p style="font-size:.72rem;color:var(--green);font-weight:600;margin-bottom:4px;">📋 Base de cálculo: 720 dias (padrão de mercado)</p>
+        <p style="font-size:.67rem;color:var(--text3);line-height:1.55;">O capital de DIT é estimado em <strong style="color:var(--text2)">720 dias de renda líquida</strong>, prazo máximo usual das apólices. <span style="color:var(--amber);">⚠ Atenção:</span> doenças como LER/DORT e transtornos psiquiátricos possuem cobertura restrita com prazo reduzido conforme condições gerais de cada seguradora. Verifique as condições específicas do produto contratado.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- DOENÇAS GRAVES -->
+  <div class="section">
+    <div class="sec-hdr"><div class="sec-icon ia">🔬</div><span class="sec-title">Doenças Graves</span></div>
+    <div class="hint" style="margin-bottom:12px;">📋 Básico = 6× renda líquida · Ideal = meses selecionados abaixo</div>
+    <div class="field">
+      <label>Meses de cobertura para capital ideal</label>
+      <input type="range" id="mesesDG" min="3" max="24" value="12" oninput="updSlider();calc()">
+      <div class="slider-lbl"><span>3m</span><span id="slLbl">12 meses</span><span>24m</span></div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- CAPITAL DE VIDA -->
+  <div class="section">
+    <div class="sec-hdr"><div class="sec-icon ir">🛡️</div><span class="sec-title">Capital de Vida</span></div>
+
+    <div class="field">
+      <label>Anos de renda a substituir para a família</label>
+      <select id="anosVida" onchange="calc()">
+        <option value="5">5 anos (mínimo recomendado)</option>
+        <option value="7">7 anos</option>
+        <option value="10">10 anos</option>
+        <option value="15">15 anos</option>
+        <option value="20">20 anos</option>
+      </select>
+    </div>
+
+    <!-- INVENTÁRIO -->
+    <div class="tq">
+      <p>Possui patrimônio a inventariar (imóveis, investimentos, empresa)?</p>
+      <div class="tbtns">
+        <button class="tbtn active" onclick="tog('temPat','nao',this)">Não / não sei estimar</button>
+        <button class="tbtn" onclick="tog('temPat','sim',this)">Sim</button>
+      </div>
+    </div>
+    <div class="coll" id="pat-f">
+      <div class="field">
+        <label>Valor estimado do patrimônio total</label>
+        <div class="pfx"><span class="p">R$</span><input type="number" id="pat" placeholder="0,00" min="0" step="1000" oninput="calc()"></div>
+      </div>
+      <div class="tq">
+        <p>Como será feito o inventário?</p>
+        <div class="tbtns">
+          <button class="tbtn active" id="invE" onclick="setInv('ext')">Extrajudicial / Cartório (6%)</button>
+          <button class="tbtn" id="invJ" onclick="setInv('jud')">Judicial / Litígio (12%)</button>
+        </div>
+      </div>
+      <div class="hint">ℹ️ Honorários OAB/SP: extrajudicial ~6%, judicial ~12%.</div>
+    </div>
+
+    <!-- DEPENDENTES -->
+    <div class="tq" style="margin-top:12px;">
+      <p>Possui dependentes com compromissos futuros (educação, faculdade etc.)?</p>
+      <div class="tbtns">
+        <button class="tbtn active" onclick="tog('temDep','nao',this)">Não</button>
+        <button class="tbtn" onclick="tog('temDep','sim',this)">Sim</button>
+      </div>
+    </div>
+    <div class="coll" id="dep-f">
+      <div class="dep-list" id="dep-list"></div>
+      <button class="add-dep-btn" onclick="addDep()">＋ Adicionar dependente</button>
+    </div>
+  </div>
+
+</div><!-- /inputs -->
+
+<!-- ═══════════ RIGHT ═══════════ -->
+<div class="results-panel">
+
+  <div class="empty" id="empty">
+    <div class="ei">📊</div>
+    <p>Preencha a renda mensal e selecione o estado<br>para visualizar as necessidades de proteção.</p>
+  </div>
+
+  <div id="res" style="display:none">
+
+    <div class="res-hdr">
+      <h2>Análise de Necessidades de Proteção</h2>
+      <p id="res-sub">—</p>
+    </div>
+
+    <button class="pdf-btn" onclick="gerarPDF()" id="pdfBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+      Gerar PDF para o Cliente
+    </button>
+
+    <!-- 3 CARDS -->
+    <div class="cards-grid">
+      <!-- DIT -->
+      <div class="rcard rc-blue">
+        <div class="clabel">DIT – Diária de Incapacidade</div>
+        <div class="csublabel" id="c-dit-sub">— meses de cobertura</div>
+        <div class="cval blue" id="c-dit">R$ 0,00</div>
+        <div class="csub2" id="c-dit-dia">— /dia</div>
+        <div class="bar-bg"><div class="bar-f" style="background:var(--blue);width:0%" id="b-dit"></div></div>
+      </div>
+
+      <!-- DOENÇAS GRAVES – 1 card com 2 mini valores -->
+      <div class="rcard rc-amber">
+        <div class="clabel">Doenças Graves</div>
+        <div class="csublabel">Renda passiva descontada</div>
+        <div class="dg-split">
+          <div class="dg-mini">
+            <div class="dg-mini-label">Básico – 6 meses</div>
+            <div class="dg-mini-val" style="color:var(--amber)" id="c-dg-bas">R$ 0,00</div>
+          </div>
+          <div class="dg-mini">
+            <div class="dg-mini-label" id="c-dg-ideal-lbl">Ideal – 12 meses</div>
+            <div class="dg-mini-val" style="color:var(--green)" id="c-dg-ide">R$ 0,00</div>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-top:10px"><div class="bar-f" style="background:var(--amber);width:0%" id="b-dg"></div></div>
+      </div>
+
+      <!-- CAPITAL VIDA -->
+      <div class="rcard rc-red">
+        <div class="clabel">Capital de Vida</div>
+        <div class="csublabel" id="c-vida-sub">Substituição de renda – 5 anos</div>
+        <div class="cval red" id="c-vida">R$ 0,00</div>
+        <div class="csub2" id="c-vida-sub2">—</div>
+        <div class="bar-bg"><div class="bar-f" style="background:var(--red);width:0%" id="b-vida"></div></div>
+      </div>
+    </div>
+
+    <!-- DIT BREAKDOWN -->
+    <div class="bkd">
+      <div class="bkd-title"><span style="background:var(--blue)"></span>DIT – Detalhamento</div>
+      <div class="brow"><span class="rl">Despesa/renda mensal base</span><span class="rv" id="bd-desp">—</span></div>
+      <div class="brow"><span class="rl">Renda passiva (desconto)</span><span class="rv" id="bd-rp-dit">—</span></div>
+      <div class="brow"><span class="rl">Déficit mensal líquido</span><span class="rv" id="bd-def">—</span></div>
+      <div class="brow"><span class="rl">Período de cobertura</span><span class="rv" id="bd-per">—</span></div>
+      <div class="brow"><span class="rl">Diária necessária (÷ 30 dias)</span><span class="rv" id="bd-dia">—</span></div>
+      <div class="btotal"><span class="rl">Capital Total DIT</span><span class="rv" id="bd-tot" style="color:var(--blue)">—</span></div>
+    </div>
+
+    <!-- VIDA BREAKDOWN -->
+    <div class="bkd">
+      <div class="bkd-title"><span style="background:var(--red)"></span>Capital de Vida – Detalhamento</div>
+      <div class="brow"><span class="rl">Renda mensal bruta</span><span class="rv" id="bv-renda">—</span></div>
+      <div class="brow"><span class="rl">Renda passiva (desconto)</span><span class="rv" id="bv-rp">—</span></div>
+      <div class="brow"><span class="rl">Renda líquida a substituir</span><span class="rv" id="bv-liq">—</span></div>
+      <div class="brow"><span class="rl">Anos de cobertura</span><span class="rv" id="bv-anos">—</span></div>
+      <div class="brow"><span class="rl">Subtotal substituição de renda</span><span class="rv" id="bv-sub">—</span></div>
+      <div class="brow" id="bv-row-edu" style="display:none"><span class="rl" id="bv-edu-lbl">Educação</span><span class="rv" id="bv-edu">—</span></div>
+      <div class="brow" id="bv-row-itcmd" style="display:none">
+        <span class="rl">ITCMD <span class="stbadge" id="bv-badge">—</span></span>
+        <span class="rv" id="bv-itcmd">—</span>
+      </div>
+      <div class="brow" id="bv-row-hon" style="display:none"><span class="rl" id="bv-hon-lbl">Honorários advocatícios</span><span class="rv" id="bv-hon">—</span></div>
+      <div class="btotal"><span class="rl">Capital Total de Vida</span><span class="rv" id="bv-tot" style="color:var(--red)">—</span></div>
+    </div>
+
+    <div class="footnote">
+      ⚠ Simulador de apoio à decisão. Valores estimativos. Consulte um especialista certificado.
+      ITCMD: alíquotas 2024 por estado. Honorários: tabela OAB/SP.
+    </div>
+  </div>
+
+</div><!-- /results -->
+</div><!-- /app -->
+
+<script>
+// ── STATE ──
+const S = {rendaParada:'nao',temPat:'nao',temDep:'nao',inv:'ext'};
+let deps = [];
+let depId = 0;
+let lastCalc = {};
+
+// ── FORMAT ──
+function fmt(v){
+  return 'R$ ' + Number(v).toFixed(2)
+    .replace('.',',')
+    .replace(/\B(?=(\d{3})+(?!\d))/g, function(m,o,s){
+      // format integer part with dots
+      return '.';
+    });
+}
+// Better: locale format
+function fmtR(v){
+  return 'R$ ' + v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+function updSlider(){
+  const v=document.getElementById('mesesDG').value;
+  document.getElementById('slLbl').textContent=v+' meses';
+}
+
+function tog(key,val,btn){
+  S[key]=val;
+  btn.closest('.tbtns').querySelectorAll('.tbtn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(key==='rendaParada') document.getElementById('dit-f').classList.toggle('open',val==='nao');
+  if(key==='temPat')      document.getElementById('pat-f').classList.toggle('open',val==='sim');
+  if(key==='temDep')      document.getElementById('dep-f').classList.toggle('open',val==='sim');
+  calc();
+}
+
+function setInv(t){
+  S.inv=t;
+  document.getElementById('invE').classList.toggle('active',t==='ext');
+  document.getElementById('invJ').classList.toggle('active',t==='jud');
+  calc();
+}
+
+// ── DEPENDENTES ──
+function addDep(){
+  const id=++depId;
+  deps.push({id,nome:'',idade:'',gastoMensal:0});
+  renderDeps();
+}
+function removeDep(id){
+  deps=deps.filter(d=>d.id!==id);
+  renderDeps();
+  calc();
+}
+function renderDeps(){
+  const list=document.getElementById('dep-list');
+  list.innerHTML=deps.map((d,i)=>`
+    <div class="dep-card">
+      <div class="dep-card-hdr">
+        <span>Dependente ${i+1}</span>
+        <button class="dep-remove" onclick="removeDep(${d.id})">✕</button>
+      </div>
+      <div class="field-row" style="margin-bottom:8px">
+        <div class="field" style="margin:0">
+          <label>Nome / Vínculo</label>
+          <input type="text" placeholder="Ex: Ana – Filha" value="${d.nome}"
+            oninput="deps[${i}].nome=this.value">
+        </div>
+        <div class="field" style="margin:0">
+          <label>Idade atual</label>
+          <input type="number" placeholder="Ex: 10" min="0" max="20" value="${d.idade||''}"
+            oninput="deps[${i}].idade=+this.value;calc()"
+            style="font-family:'DM Mono',monospace">
+        </div>
+      </div>
+      <div class="field" style="margin:0">
+        <label>Gasto mensal com educação (R$)</label>
+        <div class="pfx"><span class="p">R$</span>
+          <input type="number" placeholder="0,00" min="0" step="50" value="${d.gastoMensal||''}"
+            oninput="deps[${i}].gastoMensal=+this.value;calc()">
+        </div>
+      </div>
+      ${d.idade!=='' && d.idade<21 ? `<div class="hint" style="margin-top:8px">
+        📅 Anos até os 21: <strong>${Math.max(0,21-d.idade)} anos</strong>
+        ${d.gastoMensal>0?` · Total estimado: <strong>${fmtR(d.gastoMensal*12*Math.max(0,21-d.idade))}</strong>`:''}
+      </div>` : d.idade>=21?`<div class="hint" style="margin-top:8px;background:rgba(239,68,68,.07);border-color:rgba(239,68,68,.2)">⚠ Dependente já tem 21 anos ou mais.</div>`:''}
+    </div>`).join('');
+}
+
+// ── MAIN CALC ──
+function calc(){
+  const renda      = +document.getElementById('renda').value||0;
+  const rendaPass  = +document.getElementById('rendaPassiva').value||0;
+  const estadoRaw  = document.getElementById('estado').value;
+  const ditPer     = 24; // 720 dias = 24 meses (padrão de mercado)
+  const DIT_DIAS   = 720;
+  const despInp    = +document.getElementById('despesa').value||0;
+  const mesesDG    = +document.getElementById('mesesDG').value||12;
+  const anosVida   = +document.getElementById('anosVida').value||5;
+  const patrimon   = +document.getElementById('pat').value||0;
+
+  if(!renda||!estadoRaw){
+    document.getElementById('empty').style.display='block';
+    document.getElementById('res').style.display='none';
+    return;
+  }
+  document.getElementById('empty').style.display='none';
+  document.getElementById('res').style.display='block';
+
+  const [estado, itcmdPct] = estadoRaw.split(',');
+  const itcmdAliq = (+itcmdPct||4)/100;
+  const honAliq   = S.inv==='ext'?0.06:0.12;
+
+  const rendaLiq  = Math.max(0,renda-rendaPass);
+  const despBase  = despInp>0?despInp:renda;
+  const deficit   = Math.max(0,despBase-rendaPass);
+
+  // DIT - 720 dias de renda líquida diária
+  const ditDiaria = deficit/30;
+  const ditTotal  = S.rendaParada==='sim'?0:ditDiaria*720;
+
+  // DG
+  const dgBasico  = rendaLiq*6;
+  const dgIdeal   = rendaLiq*mesesDG;
+
+  // Educação: soma todos os dependentes com idade < 21
+  let eduTotal = 0;
+  const depsCalc = deps.map(d=>{
+    const anos21 = d.idade!==''?Math.max(0,21-d.idade):0;
+    const tot    = d.gastoMensal*12*anos21;
+    eduTotal    += tot;
+    return {...d, anosAte21:anos21, totalEducacao:tot};
+  });
+
+  // Inventário
+  const itcmdVal  = S.temPat==='sim'?patrimon*itcmdAliq:0;
+  const honVal    = S.temPat==='sim'?patrimon*honAliq:0;
+  const invTotal  = itcmdVal+honVal;
+
+  // Vida
+  const subRenda  = rendaLiq*12*anosVida;
+  const vidaTotal = subRenda
+    + (S.temDep==='sim'?eduTotal:0)
+    + (S.temPat==='sim'?invTotal:0);
+
+  // Save for PDF
+  const nomeCliente=document.getElementById('nomeCliente').value||'';
+  const profissao=document.getElementById('profissao').value||'';
+  lastCalc={nomeCliente,profissao,renda,rendaPassiva:rendaPass,estado,itcmdPct:+itcmdPct,
+    dit:{periodo:24,dias:720,despesaMensal:despBase,deficitMensal:deficit,diaria:ditDiaria,total:ditTotal},
+    doencasGraves:{basico:dgBasico,ideal:dgIdeal,meses:mesesDG},
+    capitalVida:{anos:anosVida,rendaLiquida:rendaLiq,subtotalRenda:subRenda,total:vidaTotal},
+    inventario:{itcmd:itcmdVal,honorarios:honVal,total:invTotal,
+      tipoLabel:S.inv==='ext'?'Extrajudicial':'Judicial'},
+    educacao:{mensal:depsCalc.reduce((a,d)=>a+d.gastoMensal,0)/Math.max(depsCalc.length,1),
+      anos:anosVida,total:S.temDep==='sim'?eduTotal:0},
+    dependentes:S.temDep==='sim'?depsCalc:[]
+  };
+
+  // ── RENDER ──
+  const maxV=Math.max(ditTotal,dgBasico,dgIdeal,vidaTotal,1);
+
+  // DIT card
+  document.getElementById('c-dit').textContent=fmtR(ditTotal);
+  document.getElementById('c-dit-sub').textContent='720 dias de cobertura (padrão)';
+  document.getElementById('c-dit-dia').textContent=ditDiaria>0?fmtR(ditDiaria)+'/dia':'Renda passiva cobre despesas';
+  document.getElementById('b-dit').style.width=(ditTotal/maxV*100)+'%';
+
+  // DG card
+  document.getElementById('c-dg-bas').textContent=fmtR(dgBasico);
+  document.getElementById('c-dg-ide').textContent=fmtR(dgIdeal);
+  document.getElementById('c-dg-ideal-lbl').textContent='Ideal – '+mesesDG+' meses';
+  document.getElementById('b-dg').style.width=(dgIdeal/maxV*100)+'%';
+
+  // Vida card
+  document.getElementById('c-vida').textContent=fmtR(vidaTotal);
+  document.getElementById('c-vida-sub').textContent='Substituição de renda – '+anosVida+' anos';
+  document.getElementById('c-vida-sub2').textContent=
+    S.temPat==='sim'?'Custos de inventário incluídos':'Sem custos de inventário';
+  document.getElementById('b-vida').style.width=(vidaTotal/maxV*100)+'%';
+
+  // DIT breakdown
+  document.getElementById('bd-desp').textContent=fmtR(despBase)+'/mês';
+  document.getElementById('bd-rp-dit').textContent=rendaPass>0?'− '+fmtR(rendaPass)+'/mês':'Nenhuma';
+  document.getElementById('bd-def').textContent=fmtR(deficit)+'/mês';
+  document.getElementById('bd-per').textContent='720 dias (24 meses)';
+  document.getElementById('bd-dia').textContent=ditDiaria>0?fmtR(ditDiaria)+'/dia':'—';
+  document.getElementById('c-dit-dia').textContent=ditTotal>0?fmtR(ditDiaria)+'/dia · 720 dias':'Renda passiva cobre despesas';
+  document.getElementById('bd-tot').textContent=fmtR(ditTotal);
+
+  // Vida breakdown
+  document.getElementById('bv-renda').textContent=fmtR(renda)+'/mês';
+  document.getElementById('bv-rp').textContent=rendaPass>0?'− '+fmtR(rendaPass)+'/mês':'Nenhuma';
+  document.getElementById('bv-liq').textContent=fmtR(rendaLiq)+'/mês';
+  document.getElementById('bv-anos').textContent=anosVida+' anos ('+anosVida*12+' meses)';
+  document.getElementById('bv-sub').textContent=fmtR(subRenda);
+  document.getElementById('bv-tot').textContent=fmtR(vidaTotal);
+
+  const rowEdu=document.getElementById('bv-row-edu');
+  rowEdu.style.display=(S.temDep==='sim'&&eduTotal>0)?'flex':'none';
+  document.getElementById('bv-edu-lbl').textContent=
+    'Compromissos educacionais ('+depsCalc.filter(d=>d.anosAte21>0).length+' dependente'+(depsCalc.filter(d=>d.anosAte21>0).length>1?'s':'')+')';
+  document.getElementById('bv-edu').textContent=fmtR(eduTotal);
+
+  const showInv=S.temPat==='sim'&&patrimon>0;
+  document.getElementById('bv-row-itcmd').style.display=showInv?'flex':'none';
+  document.getElementById('bv-row-hon').style.display=showInv?'flex':'none';
+  document.getElementById('bv-badge').textContent=estado+' '+itcmdPct+'%';
+  document.getElementById('bv-itcmd').textContent=fmtR(itcmdVal);
+  document.getElementById('bv-hon-lbl').textContent='Honorários advocatícios ('+
+    (S.inv==='ext'?'Extrajudicial 6%':'Judicial 12%')+')';
+  document.getElementById('bv-hon').textContent=fmtR(honVal);
+
+  const nome=document.getElementById('nomeCliente').value;
+  const prof=document.getElementById('profissao').value;
+  const nomeStr=nome?(nome+(prof?' – '+prof:''))+' · ':'';
+  document.getElementById('res-sub').textContent=
+    nomeStr+'Renda: '+fmtR(renda)+'/mês · Estado: '+estado+' (ITCMD '+itcmdPct+'%)';
+}
+
+// ── GERAR PDF COM jsPDF ──
+async function gerarPDF(){
+  const btn=document.getElementById('pdfBtn');
+  btn.disabled=true;
+  btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Gerando PDF...';
+
+  let obs='';
+  try {
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',max_tokens:300,
+        messages:[{role:'user',content:'Dados da simulacao de seguros: '+JSON.stringify(lastCalc)+
+          '\nResponda APENAS um JSON sem markdown: {"resumo":"frase de perfil em 1 linha","observacao":"dica profissional em 2 linhas sobre protecao"}'
+        }]
+      })
+    });
+    const data=await resp.json();
+    const raw=(data.content?.find(c=>c.type==='text')?.text||'{}').replace(/```json|```/g,'').trim();
+    const parsed=JSON.parse(raw);
+    obs=parsed.observacao||'';
+    lastCalc._resumo=parsed.resumo||'';
+  }catch(e){}
+
+  buildPDF(obs);
+  btn.disabled=false;
+  btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> Gerar PDF para o Cliente';
+}
+
+function buildPDF(obsTexto){
+  if(!lastCalc||!lastCalc.renda){return;}
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const d=lastCalc;
+  const PW=210,ML=14,MR=14,CW=210-14-14;
+  const PH=297;
+  let y=0;
+
+  function hx(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
+  function sf(h){doc.setFillColor(...hx(h));}
+  function ss(h){doc.setDrawColor(...hx(h));}
+  function st(h){doc.setTextColor(...hx(h));}
+  function R(x,ry,w,h,s){doc.rect(x,ry,w,h,s||'F');}
+  function RR(x,ry,w,h,r,s){doc.roundedRect(x,ry,w,h,r,r,s||'F');}
+  function T(t,x,ty,o){doc.text(String(t),x,ty,o||{});}
+
+  // HEADER
+  sf('#0d1117');R(0,0,PW,44);
+  sf('#00c8a0');R(0,43.5,PW,1.5);
+  doc.setFont('helvetica','bold');doc.setFontSize(16);st('#ffffff');
+  T('Simulacao de Necessidades de Protecao',ML,14);
+  doc.setFont('helvetica','normal');doc.setFontSize(8);st('#8b949e');
+  T('Capital de Vida  |  Doencas Graves  |  DIT  |  '+new Date().toLocaleDateString('pt-BR'),ML,21);
+  if(d.nomeCliente){
+    doc.setFont('helvetica','bold');doc.setFontSize(10);st('#00c8a0');
+    T(d.nomeCliente+(d.profissao?' – '+d.profissao:''),ML,30);
+  } else if(d._resumo){
+    doc.setFontSize(9);st('#e6edf3');T(d._resumo,ML,30);
+  }
+  // badge renda
+  sf('#1c2330');RR(PW-ML-70,8,70,18,3);
+  doc.setFont('helvetica','bold');doc.setFontSize(7);st('#00c8a0');T('RENDA MENSAL',PW-ML-66,14);
+  doc.setFontSize(10);st('#ffffff');T(fmtR(d.renda),PW-ML-66,22);
+  y=51;
+
+  // OBS
+  if(obsTexto){
+    const lines=doc.splitTextToSize(obsTexto,CW-10);
+    const oh=lines.length*4.8+10;
+    sf('#f0fdf4');RR(ML,y,CW,oh,3);
+    ss('#86efac');RR(ML,y,CW,oh,3,'S');
+    sf('#00c8a0');R(ML,y,2.5,oh);
+    doc.setFont('helvetica','bold');doc.setFontSize(7.5);st('#166534');
+    T('Observacao profissional:',ML+6,y+6);
+    doc.setFont('helvetica','normal');doc.setFontSize(7.5);
+    lines.forEach((l,i)=>T(l,ML+6,y+11+i*4.8));
+    y+=oh+7;
+  }
+
+  // SECTION TITLE
+  function secT(label){
+    doc.setFont('helvetica','bold');doc.setFontSize(7);st('#6e7681');
+    T(label,ML,y);
+    ss('#30363d');sf('#30363d');R(ML,y+2,CW,0.5);
+    y+=9;
+  }
+
+  // PERFIL
+  secT('DADOS DO PERFIL');
+  const pRows=[
+    ['Cliente',d.nomeCliente||'—','Profissao',d.profissao||'—'],
+    ['Renda Mensal Bruta',fmtR(d.renda)+'/mes','Renda Passiva Mensal',fmtR(d.rendaPassiva)+'/mes'],
+    ['Renda Liquida (base)',fmtR(Math.max(0,d.renda-d.rendaPassiva))+'/mes','Estado / ITCMD',d.estado+' - '+d.itcmdPct+'%'],
+  ];
+  const pW=[42,38,42,38];
+  pRows.forEach(row=>{
+    let cx=ML;
+    row.forEach((c,ci)=>{
+      const lbl=ci%2===0;
+      sf(lbl?'#1c2330':'#161b22');R(cx,y-4,pW[ci],9);
+      doc.setFont('helvetica',lbl?'normal':'bold');
+      doc.setFontSize(lbl?7.5:8.5);st(lbl?'#8b949e':'#e6edf3');
+      T(c,cx+3,y+1.5);
+      ss('#30363d');R(cx,y-4,pW[ci],9,'S');cx+=pW[ci];
+    });y+=9;
+  });y+=7;
+
+  // CARDS 3
+  secT('RESUMO DOS CAPITAIS NECESSARIOS');
+  const cW=(CW-6)/3;
+  const cH=40;
+  const cards=[
+    {lbl:'DIT - Diaria de Incapacidade',sub:d.dit.periodo+' meses de cobertura',
+     val:fmtR(d.dit.total),sub2:'Diaria: '+fmtR(d.dit.diaria),col:'#3b82f6'},
+    {lbl:'Doencas Graves',sub:'Renda passiva descontada',
+     val:'Basico: '+fmtR(d.doencasGraves.basico),
+     val2:'Ideal ('+d.doencasGraves.meses+'m): '+fmtR(d.doencasGraves.ideal),col:'#f59e0b'},
+    {lbl:'Capital de Vida',sub:'Substituicao '+d.capitalVida.anos+' anos',
+     val:fmtR(d.capitalVida.total),
+     sub2:d.inventario.total>0?'Inventario incluido':'',col:'#ef4444'},
+  ];
+  cards.forEach((c,i)=>{
+    const cx=ML+i*(cW+3);
+    sf('#161b22');RR(cx,y,cW,cH,3);ss('#30363d');RR(cx,y,cW,cH,3,'S');
+    sf(c.col);R(cx,y,cW,2.5);
+    const ll=doc.splitTextToSize(c.lbl,cW-6);
+    doc.setFont('helvetica','bold');doc.setFontSize(7);st('#8b949e');
+    ll.forEach((l,li)=>T(l,cx+4,y+7+li*3.5));
+    doc.setFont('helvetica','normal');doc.setFontSize(6.5);st('#6e7681');
+    T(c.sub,cx+4,y+7+ll.length*3.5+1.5);
+    doc.setFont('helvetica','bold');doc.setFontSize(9);st(c.col);
+    T(c.val,cx+4,y+22);
+    if(c.val2){doc.setFontSize(8);st('#00c8a0');T(c.val2,cx+4,y+30);}
+    if(c.sub2){doc.setFont('helvetica','normal');doc.setFontSize(7);st('#6e7681');T(c.sub2,cx+4,y+30);}
+  });
+  y+=cH+9;
+
+  // DET TABLE
+  function detTable(rows,totalRow,col){
+    rows.forEach((r,i)=>{
+      sf(i%2===0?'#161b22':'#1c2330');R(ML,y-4,CW,8);
+      doc.setFont('helvetica','normal');doc.setFontSize(8);st('#8b949e');T(r[0],ML+4,y+1);
+      doc.setFont('helvetica','bold');st('#e6edf3');T(r[1],ML+CW-3,y+1,{align:'right'});
+      ss('#30363d');R(ML,y-4,CW,8,'S');y+=8;
+    });
+    sf('#1c2330');R(ML,y-4,CW,11);ss(col);R(ML,y-4,CW,11,'S');
+    sf(col);R(ML,y-4,3.5,11);
+    doc.setFont('helvetica','bold');doc.setFontSize(9);st('#e6edf3');T(totalRow[0],ML+7,y+2.5);
+    doc.setFontSize(11);st(col);T(totalRow[1],ML+CW-3,y+2.5,{align:'right'});
+    y+=15;
+  }
+
+  // DIT
+  if(y>240){doc.addPage();y=16;}
+  secT('DETALHAMENTO - DIT');
+  detTable([
+    ['Despesa / renda mensal base',fmtR(d.dit.despesaMensal)+'/mes'],
+    ['Renda passiva (desconto)',fmtR(d.rendaPassiva)+'/mes'],
+    ['Deficit mensal liquido (renda - passiva)',fmtR(d.dit.deficitMensal)+'/mes'],
+    ['Periodo de cobertura',d.dit.dias+' dias (padrao de mercado)'],
+    ['Diaria necessaria (deficit / 30)',fmtR(d.dit.diaria)+'/dia'],
+  ],['Capital Total DIT (720 dias)',fmtR(d.dit.total)],'#3b82f6');
+
+  // Nota restritiva DIT
+  sf('#fffbeb');RR(ML,y,CW,16,3);ss('#fcd34d');RR(ML,y,CW,16,3,'S');sf('#f59e0b');R(ML,y,2.5,16);
+  doc.setFont('helvetica','bold');doc.setFontSize(7);st('#92400e');T('Importante:',ML+6,y+5);
+  doc.setFont('helvetica','normal');doc.setFontSize(6.5);st('#78350f');
+  const ditNota=doc.splitTextToSize('Doencas como LER/DORT e transtornos psiquiatricos possuem cobertura restrita com prazo reduzido conforme condicoes gerais de cada seguradora. Verifique as condicoes especificas do produto contratado.',CW-10);
+  ditNota.forEach((l,i)=>T(l,ML+6,y+10+i*4));
+  y+=ditNota.length*4+20;
+
+  // VIDA
+  const nVida=5+(d.educacao.total>0?1:0)+(d.inventario.itcmd>0?2:0);
+  if(y+nVida*8+40>PH-18){doc.addPage();y=16;}
+  secT('DETALHAMENTO - CAPITAL DE VIDA');
+  const vRows=[
+    ['Renda mensal bruta',fmtR(d.renda)+'/mes'],
+    ['Renda passiva (desconto)',fmtR(d.rendaPassiva)+'/mes'],
+    ['Renda liquida a substituir',fmtR(d.capitalVida.rendaLiquida)+'/mes'],
+    ['Anos de cobertura',d.capitalVida.anos+' anos ('+d.capitalVida.anos*12+' meses)'],
+    ['Subtotal substituicao de renda',fmtR(d.capitalVida.subtotalRenda)],
+  ];
+  if(d.educacao.total>0)vRows.push(['Compromissos educacionais',fmtR(d.educacao.total)]);
+  if(d.inventario.itcmd>0){
+    vRows.push(['ITCMD - '+d.estado+' ('+d.itcmdPct+'%)',fmtR(d.inventario.itcmd)]);
+    vRows.push(['Honorarios ('+d.inventario.tipoLabel+')',fmtR(d.inventario.honorarios)]);
+  }
+  detTable(vRows,['Capital Total de Vida',fmtR(d.capitalVida.total)],'#ef4444');
+
+  // DEPENDENTES
+  if(d.dependentes&&d.dependentes.length>0){
+    if(y+20+d.dependentes.length*9>PH-18){doc.addPage();y=16;}
+    secT('DEPENDENTES');
+    const dCW=[52,16,20,38,32];
+    let cx=ML;
+    sf('#1c2330');R(ML,y-4,CW,9);
+    ['Nome / Vinculo','Idade','Anos ate 21','Gasto Educ./mes','Total Educacao'].forEach((h,i)=>{
+      doc.setFont('helvetica','bold');doc.setFontSize(7);st('#6e7681');T(h,cx+3,y+1.5);cx+=dCW[i];
+    });
+    ss('#30363d');R(ML,y-4,CW,9,'S');y+=9;
+    d.dependentes.forEach((dep,ri)=>{
+      sf(ri%2===0?'#161b22':'#1c2330');R(ML,y-4,CW,8);ss('#30363d');R(ML,y-4,CW,8,'S');
+      let cx2=ML;
+      [dep.nome||'-',String(dep.idade),String(dep.anosAte21),fmtR(dep.gastoMensal),fmtR(dep.totalEducacao)].forEach((c,ci)=>{
+        doc.setFont('helvetica','normal');doc.setFontSize(8);st('#e6edf3');
+        const r2=ci>=3;T(c,r2?cx2+dCW[ci]-3:cx2+3,y+1.5,r2?{align:'right'}:{});cx2+=dCW[ci];
+      });y+=8;
+    });y+=6;
+  }
+
+  // NOTA
+  if(y+22>PH-20){doc.addPage();y=16;}
+  sf('#1c2330');RR(ML,y,CW,18,3);
+  doc.setFont('helvetica','normal');doc.setFontSize(7);st('#6e7681');
+  const nota='Este documento e uma ferramenta de apoio a decisao. Os valores sao estimativas baseadas em metodologias amplamente utilizadas no mercado de seguros. Consulte um especialista certificado para analise completa do seu perfil.';
+  const nLines=doc.splitTextToSize(nota,CW-8);
+  nLines.forEach((l,i)=>T(l,ML+4,y+6+i*4.5));
+
+  // FOOTER
+  const fy=PH-12;
+  sf('#0d1117');R(0,fy-4,PW,16);sf('#00c8a0');R(0,fy-4,PW,1);
+  doc.setFont('helvetica','normal');doc.setFontSize(7);st('#6e7681');
+  T('Simulador de Necessidades de Protecao  |  '+new Date().toLocaleDateString('pt-BR')+'  |  Documento Confidencial',PW/2,fy+2,{align:'center'});
+
+  doc.save('simulacao_protecao_'+new Date().toISOString().slice(0,10)+'.pdf');
+}
+
+// init
+updSlider();
+calc();
+</script>
+</body>
+</html>
